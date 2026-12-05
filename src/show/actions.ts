@@ -6,6 +6,7 @@ import {selectSlot} from '../program/decide.js';
 import {verifySlot} from '../program/capacity.js';
 import {notify,optionalBody} from '../bulletin/feed.js';
 import {deviceIssue,gate,inside,openTurns,pendingCues} from './readiness.js';
+import {cueAuthority,segmentForTurn} from './segment.js';
 
 function publicEvent(s:State,ctx:Context,t:Turn,kind:Parameters<typeof notify>[2]['kind'],body:string) {
   notify(s,ctx,{kind,slot:t.slot.id,title:t.edition.label,body,programme:t.programme});
@@ -90,9 +91,11 @@ export function dispatch(s:State,ctx:Context,t:Turn,raw:unknown) {
   const d=shape(raw,['cue','action'],['note']);
   const cue=find(t.edition.cues,key(d.cue,'提示'),'提示');
   const action=choice(d.action,['run','skip'],'提示动作');
-  check(t.slot.crew.includes(ctx.actor.id),'staff','操作员不在本场计划');
+  const namedReceiver=segmentForTurn(s,t.id).some(h=>h.receiver===ctx.actor.id&&h.state!=='superseded');
+  check(t.slot.crew.includes(ctx.actor.id)||namedReceiver,'staff','操作员不在本场计划，也不是分段接班人');
   check(t.status==='live'&&t.actualStart!==null,'run-state','仅正在演出的场次可执行提示');
   check(!t.execution.some(v=>v.cue===cue.id),'cue-repeat','提示已处理');
+  cueAuthority(s,t,cue.id,ctx.actor.id);
   const known=new Map(t.execution.map(v=>[v.cue,v]));
   check(cue.after.every(id=>known.get(id)?.action==='run'),'cue-prerequisite','前置提示尚未执行');
   check(ctx.at-t.actualStart>=cue.at,'cue-early','未到提示时点');

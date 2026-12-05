@@ -110,6 +110,7 @@ export class Store {
       const state:State={
         ...parsed,revision:0,programmes:[{revision:0,title:'未发日程',slots:[],publishedAt:0,publishedBy:'system'}],
         proposals:[],troubles:[],turns:[],notices:[],receipts:[],handovers:[],
+        presence:[],segmentHandovers:[],
       };
       this.db.prepare('INSERT INTO state VALUES (1,?,0,0,?)').run(ordered(state),signature);
     });

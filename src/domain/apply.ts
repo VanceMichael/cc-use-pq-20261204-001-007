@@ -9,11 +9,15 @@ import {
 import {clearTrouble,markReady,reportTrouble} from '../show/readiness.js';
 import {attestPack,withdrawPack} from '../show/pack.js';
 import {offerHandover,acceptHandover} from '../show/handover.js';
+import {arrive,leave} from '../show/presence.js';
+import {offerSegment,receiveSegment} from '../show/segment.js';
 import type {Command} from '../store/store.js';
 
-const targets={
+const turnTargets={
   handoff:offerHandover,
   receive:acceptHandover,
+  'segment-handoff':offerSegment,
+  'segment-receive':receiveSegment,
   attest:attestPack,
   withdraw:withdrawPack,
   check:(s:State,c:Context,t:Turn,p:unknown)=>markReady(s,c,t,p),
@@ -24,16 +28,23 @@ const targets={
   resume:(s:State,c:Context,t:Turn,p:unknown)=>{shape(p,[]);return resumeShow(s,c,t);},
   end:endShow,
   clear:clearStage,
-};
+} as const;
+
+// 到/离岗可针对尚未开门但已排班的场次办理，因此不要求存在进行中的 turn。
+const slotTargets={arrive,leave} as const;
 
 const actions={propose,activate,open:openAdmission,trouble:reportTrouble,repair:clearTrouble,ack:acknowledge};
 
-const grants:Record<keyof typeof targets|keyof typeof actions,readonly WorkerRole[]>={
+const grants:Record<keyof typeof turnTargets|keyof typeof slotTargets|keyof typeof actions,readonly WorkerRole[]>={
   propose:['planner'],
   activate:['manager'],
   open:['manager'],
   handoff:['manager'],
   receive:['desk','operator'],
+  'segment-handoff':['manager'],
+  'segment-receive':['operator'],
+  arrive:['manager','operator','desk'],
+  leave:['manager','operator','desk'],
   attest:['manager','operator'],
   withdraw:['manager'],
   check:['manager','operator','desk'],
@@ -54,10 +65,17 @@ export function apply(s:State,c:Context,command:Command) {
   check(Object.hasOwn(grants,type),'operation','场务动作不存在',404);
   const operation=type as keyof typeof grants;
   check(grants[operation].includes(c.actor.role),'role','该职务无权办理此操作',403);
-  if (Object.hasOwn(targets,type)) {
+  if (Object.hasOwn(slotTargets,type)) {
+    check(command.target,'target','场次号不能为空',400);
+    const run=slotTargets[type as keyof typeof slotTargets];
+    const output=run(s,c,command.target,command.args);
+    if (!c.changes.length) note(c,'noop',command.target,{action:type});
+    return output;
+  }
+  if (Object.hasOwn(turnTargets,type)) {
     check(command.target,'target','场次号不能为空',400);
     const t=find(s.turns,command.target,'进行中的场次');
-    const run=targets[type as keyof typeof targets];
+    const run=turnTargets[type as keyof typeof turnTargets];
     const output=run(s,c,t,command.args);
     if (!c.changes.length) note(c,'noop',t.id,{action:type});
     return output;

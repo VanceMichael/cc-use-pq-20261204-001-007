@@ -2,6 +2,7 @@
 import type {PackLog} from '../show/pack.js';
 
 import type {Handover} from '../show/handover.js';
+import type {SegmentHandover} from '../show/segment.js';
 
 export type StageKind = 'platform'|'floor'|'street';
 export type CueKind = 'lighting'|'sound'|'projection'|'movement'|'narration';
@@ -146,6 +147,14 @@ export interface Receipt {
   at:number;
 }
 
+export interface Presence {
+  slot:string;
+  worker:string;
+  arrivedAt:number;
+  leftAt:number|null;
+  basis:string;
+}
+
 export interface State {
   revision:number;
   workers:Worker[];
@@ -159,6 +168,8 @@ export interface State {
   notices:Notice[];
   receipts:Receipt[];
   handovers:Handover[];
+  presence:Presence[];
+  segmentHandovers:SegmentHandover[];
 }
 
 export type Change = {type:string;subject:string;data:unknown};

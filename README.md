@@ -27,6 +27,8 @@ npm run acceptance
 - `check` 确认当前场次的人员、舞台、观众区及设备。`attest` 由内容负责人和操作员分别按冻结的节目版本与素材包留证，必要时可 `withdraw`。条件齐后使用 `start`。
 - 操作员按各提示的前置和时点用 `cue` 处理。故障通过 `trouble` 和 `repair` 记录。关键提示未执行且对应设备发生故障时会暂停。修复记录后还要复验设备，才可以 `resume`。负责人可用 `hold` 主动暂停。
 - `end` 区分正常办结和提前终止，进入清场。实际退场全部登记且达到清场最短时长后，可 `clear`。后续设备仍有实际拆装缓冲。场次交接通过 `handoff` 及另一班组的 `receive` 决定接收凭据。
+- 操作员临时离岗可分段交接：负责人用 `segment-handoff`（目标为场次，参数 `id,scopes,receiver,reason,progress`）按提示范围分多次交出，`progress` 由交出方写明每项提示做到哪一步；接班操作员用 `segment-receive`（`id,confirmation,progress`）回填接班进度后接收。待确认期间接班人不能确认范围内口令，原岗位仍可继续；移交成立后范围内口令仅接班人可确认，交出方被锁定。同一提示出现新的待确认分段时，旧单自动作废；紧急换班改变待接人员须凭重新发出的新证据确认。
+- `arrive` 与 `leave` 登记人员在某场次的真实到岗、离岗时间（可针对已排班但未开门的场次）。已在另一场实到未离岗或需留守的人员，即使名义排班可改，也不能同时被本场算作在岗；开演与恢复门禁按真实在岗人员加已确认接班操作员判定，现场只办理仍有合格人员的事项。`GET /ops/attendance?slot=` 并列给出名义排班（入场/开演时刻）与真实到离岗，`GET /ops/segments?slot=` 返回分段交接看板。
 - 观察员可用 `ack` 确认自己的公告游标。值守界面可通过 `/ops/overview`、`/ops/forecast`、`/ops/turn`、`/ops/candidate`、`/ops/events` 及 `/ops/receipts` 查询现场和对外进展。
 
 `npm run acceptance` 使用真实 HTTP 和独立临时 SQLite，执行一份含两场的合成日程，沿开场、故障、暂停、修复、清场及服务重开复查记录。相关输入结构可参见 `examples/registry.json` 与 `tests/acceptance.ts`。

@@ -3,6 +3,8 @@ import {check,find,key,shape,string} from '../domain/input.js';
 import {note,type Context,type State,type Trouble,type Turn} from '../domain/model.js';
 import {clearanceForPack} from './pack.js';
 import {notify} from '../bulletin/feed.js';
+import {arrive,isOnDuty} from './presence.js';
+import {confirmedReceivers} from './segment.js';
 
 export function openTurns(s:State) {
   return s.turns.filter(t=>t.status!=='closed'&&t.status!=='cancelled');
@@ -34,7 +36,10 @@ export function gate(s:State,t:Turn) {
   if (!clearanceForPack(t).clear) lacking.push('pack');
   if (!checkIsCurrent(s,t,'stage',t.slot.stage)) lacking.push('stage:'+t.slot.stage);
   if (!checkIsCurrent(s,t,'audience',t.slot.id)) lacking.push('audience:'+t.slot.id);
-  const crew=t.slot.crew.filter(id=>checkIsCurrent(s,t,'crew',id));
+  // 合格人员以真实到岗为准，并纳入已确认分段的接班操作员。
+  const present=t.slot.crew.filter(id=>checkIsCurrent(s,t,'crew',id)&&isOnDuty(s,t,id));
+  const extra=[...confirmedReceivers(s,t.id)].filter(id=>!present.includes(id));
+  const crew=[...present,...extra];
   if (crew.length<t.edition.minimumCrew) lacking.push('crew');
   if (!crew.some(id=>s.workers.find(v=>v.id===id)?.role==='operator')) lacking.push('operator');
   if (!crew.some(id=>s.workers.find(v=>v.id===id)?.role==='desk')) lacking.push('desk');
@@ -54,6 +59,8 @@ export function markReady(s:State,ctx:Context,t:Turn,raw:unknown) {
   if (kind==='crew') {
     check(t.slot.crew.includes(keyValue),'staff','此人不在本场计划');
     check(ctx.actor.id===keyValue||ctx.actor.role==='manager','staff-role','场务本人或值班负责人办理');
+    // 人员自检同时登记真实到岗；已在另一场实际在岗的人员不能被重复计入。
+    if (!isOnDuty(s,t,keyValue)) arrive(s,ctx,t.id,{worker:keyValue,basis:'准备确认时签到'});
   } else if (kind==='stage') {
     check(ctx.actor.role==='manager'&&keyValue===t.slot.stage,'stage-role','仅负责人可确认本场舞台');
   } else if (kind==='audience') {

@@ -25,6 +25,14 @@
       "role": "operator"
     },
     {
+      "id": "tech3",
+      "role": "operator"
+    },
+    {
+      "id": "aud3",
+      "role": "desk"
+    },
+    {
       "id": "screen",
       "role": "observer"
     }
